@@ -1,6 +1,6 @@
 # claude-media-view
 
-A Claude Code mod, `media-view`, that draws images and PDF pages in the conversation and opens them big on click. Repo `jaeyeopme/claude-media-view` (private until the user makes it public), MIT, UI strings and README in English. Terms: GLOSSARY.md.
+A Claude Code mod, `media-view`, that draws images and PDF pages in the conversation and opens them big on click. Public repo `jaeyeopme/claude-media-view`, MIT, UI strings and README in English. Terms: GLOSSARY.md.
 
 ## Working here
 - Load the `plugin-authoring` skill before writing or changing mod code; its `types/claude-code.d.ts` and `reference.md` are the API source of truth.
