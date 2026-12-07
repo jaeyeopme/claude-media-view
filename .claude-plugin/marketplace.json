@@ -1,0 +1,12 @@
+{
+  "name": "claude-media-view",
+  "owner": {
+    "name": "jaeyeopme"
+  },
+  "plugins": [
+    {
+      "name": "media-view",
+      "source": "./"
+    }
+  ]
+}

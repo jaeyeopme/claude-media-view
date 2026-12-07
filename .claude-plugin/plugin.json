@@ -1,0 +1,6 @@
+{
+  "name": "media-view",
+  "version": "0.1.0",
+  "description": "Shows images and PDFs in the conversation and opens them big on click",
+  "types": "./types/index.d.ts"
+}
