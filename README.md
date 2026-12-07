@@ -2,7 +2,7 @@
 
 A Claude Code mod that draws images and PDF pages in the conversation and opens them big on click.
 
-<img src="docs/demo.gif" width="480" alt="An image and a PDF page drawn under a tool call, then the image opened in Quick Look">
+<img src="docs/demo.gif" width="720" alt="A pasted image previewed above the prompt, drawn under the sent message, then opened in Quick Look">
 
 ## What it does
 

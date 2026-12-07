@@ -26,7 +26,7 @@ A Claude Code mod, `media-view`, that draws images and PDF pages in the conversa
 - A folded `ToolGroup` draws its calls' pictures itself. In the ctrl+o transcript each call is a `ToolUse` row followed by its own `ToolResult` row, which draws them. A group unfolded where it is (`--verbose`) is not handled.
 - `$.state` cannot be written while `ui.render` runs ("drawing is pure"): defer with `$.clock.after(0, ...)`. Reading an atom in a render hook subscribes the row.
 - A redraw aborts the `$.process.run` commands of the draw it replaces ("aborted"): let that draw fail, keep only finished pictures, and never share an in-flight promise between draws (it lost the PDF and its page count).
-- `docs/demo.gif` is a real Ghostty capture (`screencapture -l` frames of `claude --plugin-dir . --setting-sources project`, banner cropped); the agent cannot post clicks, so its last frame overlays a capture of the Quick Look window opened with the same `qlmanage -p`.
+- `docs/demo.gif` is a real Ghostty capture (`screencapture -l` frames of `claude --plugin-dir . --setting-sources project` run under a pty proxy that injects ctrl+v and the typed text, banner painted out); the agent cannot post clicks, so its last frame overlays a capture of the Quick Look window opened with the same `qlmanage -p`.
 - A render answer is cached per input, so a row is drawn once: retry inside the hook (Claude Code rewrites a paste's file as the prompt is sent).
 - Clicks reach a mod only in the fullscreen TUI. `Image` takes PNG or raw pixels only and no press handler.
 - A types contract holds only `declare module 'claude-code' { interface PluginState {...} }`; a helper that takes `$` must be a top-level function declaration.
