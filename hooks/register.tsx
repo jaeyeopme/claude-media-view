@@ -18,7 +18,7 @@ const pasted = atom({ plugin: 'media-view', key: 'pasted' } as const, [] as numb
 // shortcut: after a resume the order is the order the rows redraw in, upgrade if old pictures win over new
 const order = atom({ plugin: 'media-view', key: 'order' } as const, [] as string[])
 
-const pictures = new Map<string, Promise<Pic | undefined>>()
+const pictures = new Map<string, Pic>()
 // The files a drawn picture opens: a click may ask for one of these and nothing else.
 const openable = new Set<string>()
 let cache: Promise<string> | undefined
@@ -33,7 +33,11 @@ let isWatching = false
 
 /** A command's stdout when it ran and exited 0. */
 async function run($: EngineInterface, argv: string[]) {
-  const ran = await $.process.run(argv).catch(() => undefined)
+  const ran = await $.process.run(argv).catch((err: unknown) => {
+    // A redraw aborts the commands of the draw it replaces: that draw fails here, so no half answer is kept.
+    if (String(err).includes('aborted')) throw err
+    return undefined
+  })
   return ran?.exitCode === 0 ? ran.stdout : undefined
 }
 
@@ -42,7 +46,10 @@ function cacheDir($: EngineInterface) {
     const dir = `${((await $.env.get('TMPDIR')) ?? '/tmp').replace(/\/+$/, '')}/media-view`
     await run($, ['mkdir', '-p', dir])
     return dir
-  })()
+  })().catch((err: unknown) => {
+    cache = undefined
+    throw err
+  })
   return cache
 }
 
@@ -63,7 +70,12 @@ async function convert($: EngineInterface, id: string, { source, label }: Item):
   // sips -Z enlarges too: wanted for a PDF page, which comes at 72 dpi, never for a small image.
   const fit = isPdf ? ['-Z', '1600'] : Math.max(width, height) > 2000 ? ['-Z', '2000'] : []
   const png = `${base}.png`
-  if (!(await $.fs.exists(png))) await run($, ['sips', '-s', 'format', 'png', ...fit, input, '--out', png])
+  if (!(await $.fs.exists(png))) {
+    // Converted beside its final name, then moved: an aborted conversion leaves no half-written picture.
+    const part = `${base}.${Date.now()}.part.png`
+    await run($, ['sips', '-s', 'format', 'png', ...fit, input, '--out', part])
+    await run($, ['mv', part, png])
+  }
   if (!(await $.fs.exists(png))) return undefined
   const pages = isPdf ? /Pages:\s+(\d+)/.exec((await run($, ['pdfinfo', input])) ?? '')?.[1] : undefined
   const page = isPdf ? (pages === undefined ? ' · PDF' : ` · page 1 of ${pages}`) : ''
@@ -79,11 +91,9 @@ async function picture($: EngineInterface, item: Item) {
     if (stat?.kind !== 'file') return undefined
     id = digest(`${item.source.path}\n${stat.size}\n${stat.mtimeMs}`)
   }
-  let made = pictures.get(id)
-  if (made === undefined) pictures.set(id, (made = convert($, id, item).catch(() => undefined)))
-  const pic = await made
-  // A file still being written fails once: forget the failure so a later draw tries again.
-  if (pic === undefined) pictures.delete(id)
+  // Only a finished picture is kept: a file still being written, or a draw cut short, is tried again by the next draw.
+  const pic = pictures.get(id) ?? (await convert($, id, item).catch(() => undefined))
+  if (pic !== undefined) pictures.set(id, pic)
   return pic === undefined ? undefined : { ...pic, label: item.label === undefined ? undefined : pic.label }
 }
 
@@ -102,14 +112,14 @@ function look($: EngineInterface, path: string) {
   void (async () => {
     for (const ms of [150, 250, 400, 800]) {
       await $.clock.sleep(ms)
-      await run($, ['osascript', '-e', 'tell application "qlmanage" to activate'])
+      await run($, ['osascript', '-e', 'tell application "qlmanage" to activate']).catch(() => undefined)
     }
   })()
   void (async () => {
     try {
       for await (const _ of $.process.spawn({ argv: ['qlmanage', '-p', path] })) void _
     } catch {
-      await run($, ['xdg-open', path])
+      await run($, ['xdg-open', path]).catch(() => undefined)
     }
   })()
 }
@@ -164,7 +174,7 @@ async function inline($: EngineInterface, ui: Elements['terminal'], viewport: Re
 async function pasteDir($: EngineInterface) {
   const session = await $.session.id()
   if (pastes?.session === session) return pastes.dir
-  const root = (await $.env.get('CLAUDE_CODE_TMPDIR')) ?? `/tmp/claude-${((await run($, ['id', '-u'])) ?? '').trim()}`
+  const root = (await $.env.get('CLAUDE_CODE_TMPDIR')) ?? `/tmp/claude-${((await run($, ['id', '-u']).catch(() => undefined)) ?? '').trim()}`
   for (const entry of await $.fs.list(root).catch(() => [])) {
     const dir = `${root}/${entry.name}/${session}/images`
     if (await $.fs.exists(dir)) {
@@ -203,7 +213,7 @@ async function watch($: EngineInterface) {
 export const register: Register = on => {
   on('session.start', ($, e, next) => {
     if (e.surface === 'terminal') $.clock.every(POLL_MS, () => void watch($))
-    void cacheDir($).then(dir => run($, ['find', dir, '-type', 'f', '-mtime', '+7', '-delete']))
+    void cacheDir($).then(dir => run($, ['find', dir, '-type', 'f', '-mtime', '+7', '-delete'])).catch(() => undefined)
     return next(e)
   })
 

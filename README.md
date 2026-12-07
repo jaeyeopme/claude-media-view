@@ -2,6 +2,8 @@
 
 A Claude Code mod that draws images and PDF pages in the conversation and opens them big on click.
 
+![An image and a PDF page drawn under a tool call, then the image opened in Quick Look](docs/demo.gif)
+
 ## What it does
 
 - **Paste preview**: an image pasted into the prompt shows above it before you send.
